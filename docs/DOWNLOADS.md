@@ -1,14 +1,22 @@
 # FarmHub 下载与安装指南
 
-适配基线：国服《暗黑破坏神 II：狱火重生》build **93854**，用于离线角色。历史包没有验证后续客户端版本；遇到版本不匹配时，请按仓库 README 的维护步骤处理。
+## 国服 3.4.95039
+
+[下载 FarmHub v1.6.0 完整预发行包](https://github.com/letianFang/d2_mod/releases/download/v1.6.0/FarmHub-v1.6.0.zip) · [SHA-256](https://github.com/letianFang/d2_mod/releases/download/v1.6.0/FarmHub-v1.6.0.zip.sha256) · [安装步骤](../README.md#安装)
+
+本版增加女伯爵、召唤者、真墓、憎恨囚牢和痛苦之厅导航，精简瓦特之厅四种场景。仅用于国服离线角色，导航适配地狱难度高清画面。游戏内测试待完成。请在完全退出游戏后备份并移走旧版，再安装完整包。
+
+## 历史版本（国服 93854）
+
+以下历史包不适配 95039，请勿与新版叠加。
 
 用户已确认（2026-10-30）v1.5.0 全部功能的游戏内测试正常。下表中较早的“待回归”记录保留为各版本发布时的状态。
 
-## 先按需求选一个完整包
+### 按功能选择历史包
 
 | 你的需求 | 下载选择 | 需要了解的限制 |
 | --- | --- | --- |
-| 想要全部功能（推荐） | **[v1.5.0：合并材料页＋自动重塑＋尸体与面板改进＋此前全部功能](https://github.com/letianFang/d2_mod/releases/download/v1.5.0/FarmHub-v1.5.0.zip)** | 查看过往赛季时“材料”页没有提取按钮；个人和共享页保持原版 |
+| 保留旧版全部功能 | **[v1.5.0：合并材料页＋自动重塑＋尸体与面板改进＋此前全部功能](https://github.com/letianFang/d2_mod/releases/download/v1.5.0/FarmHub-v1.5.0.zip)** | 查看过往赛季时“材料”页没有提取按钮；个人和共享页保持原版 |
 | 不要合并材料页、尸体和面板改动 | **[v1.4.0：传送＋崔凡克视野＋快速操作＋导航＋大符文音效](https://github.com/letianFang/d2_mod/releases/download/archive-2026-10-17/FarmHub-v1.4.0.zip)** | 26–33 号符文专用掉落音效尚待游戏内回归；不含后来新增的挖尸消失、面板去边框 |
 | 想要入口和尼拉塞克方向提示，不要专用符文音效 | **[v1.3.1：导航版](https://github.com/letianFang/d2_mod/releases/download/archive-2026-10-17/FarmHub-v1.3.1.zip)** | 保留快速操作；已取消崔凡克到憎恨囚牢的入口高亮 |
 | 不要入口导航和符文音效，只要传送、崔凡克视野及快速操作 | **[v1.2.3：刷议会基础版](https://github.com/letianFang/d2_mod/releases/download/archive-2026-10-17/FarmHub-v1.2.3.zip)** | 人物点击开局修复后尚待游戏内回归 |
@@ -24,7 +32,7 @@
 
 | 压缩包 | 包含功能或本版变化 | 选择提示 |
 | --- | --- | --- |
-| [FarmHub-v1.5.0.zip](https://github.com/letianFang/d2_mod/releases/download/v1.5.0/FarmHub-v1.5.0.zip) | v1.4.0 全部功能，加合并材料页、自动重塑、尸体显示与隐藏、去除面板边框 | 当前推荐版本 |
+| [FarmHub-v1.5.0.zip](https://github.com/letianFang/d2_mod/releases/download/v1.5.0/FarmHub-v1.5.0.zip) | v1.4.0 全部功能，加合并材料页、自动重塑、尸体显示与隐藏、去除面板边框 | 仅限旧版 93854 |
 | [FarmHub-v1.0.0.zip](https://github.com/letianFang/d2_mod/releases/download/archive-2026-10-17/FarmHub-v1.0.0.zip) | 第四幕刷宝传送菜单、其他幕返回第四幕入口 | 最早版本；使用独立存档目录，未带数据版本标记；仅供历史留档 |
 | [FarmHub-v1.0.1.zip](https://github.com/letianFang/d2_mod/releases/download/archive-2026-10-17/FarmHub-v1.0.1.zip) | 传送功能；改为沿用原版存档、设置和键位 | 未带数据版本标记；仅供历史留档 |
 | [FarmHub-v1.0.2.zip](https://github.com/letianFang/d2_mod/releases/download/archive-2026-10-17/FarmHub-v1.0.2.zip) | 传送功能；加入 build 93854 版本标记 | 标记末尾含换行，存在版本检测问题；不建议选用 |

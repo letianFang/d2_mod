@@ -35,16 +35,28 @@ def build():
     (MOD / 'data/global/DataVersionBuild.txt').write_bytes(version)
     # Source overrides unrelated to this update must retain their previous bytes.
     previous = manifest['previousCommit']
-    for file in MOD.rglob('*'):
-        if not file.is_file():
+    # The D2RNav overlay has its own source, builder and audit. Keep the
+    # 95039 migration record scoped to the files that existed at migration.
+    routes = json.loads((ROOT / 'routes-assets.json').read_bytes())['files']
+    assert not manifest['files'].keys() & routes.keys()
+    actual = {f.relative_to(MOD).as_posix() for f in MOD.rglob('*') if f.is_file()}
+    expected = manifest['files'].keys() | routes.keys()
+    assert actual == expected, actual ^ expected
+    for relative, digest in routes.items():
+        assert sha((MOD / relative).read_bytes()) == digest, relative
+    # The four Wild Temple scenes now derive from the original CN layouts.
+    subprocess.run([sys.executable, str(ROOT / 'build-navigation.py'), '--check'], check=True)
+    scenes = json.loads((ROOT / 'navigation-assets.json').read_bytes())['originalSha256']
+    assert len(scenes) == 4 and all(p.startswith('data/hd/env/preset/expansion/wildtemple/nihl') for p in scenes)
+    for relative in manifest['files']:
+        if relative in scenes:
             continue
-        relative = file.relative_to(MOD).as_posix()
+        file = MOD / relative
         if relative in ('data/global/DataVersionBuild.txt', 'data/local/lng/strings/item-names.json'):
             continue
         old = subprocess.check_output(['git', 'show', f'{previous}:mods/FarmHub/FarmHub.mpq/{relative}'], cwd=ROOT)
         assert file.read_bytes() == old, f'Unexpected unrelated override change: {relative}'
-    manifest['files'] = {p.relative_to(MOD).as_posix(): sha(p.read_bytes())
-                         for p in sorted(MOD.rglob('*')) if p.is_file()}
+    manifest['files'] = {p: sha((MOD / p).read_bytes()) for p in manifest['files']}
     manifest_path.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8', newline='\n')
     print('Audited 37 client originals and preserved all unrelated overrides for CN 95039.')
 

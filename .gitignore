@@ -19,3 +19,6 @@ id_rsa*
 id_ed25519*
 *.d2s
 *.key
+
+# Release checksums accompany ZIPs on GitHub Releases.
+/FarmHub-v*.zip.sha256

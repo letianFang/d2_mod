@@ -30,7 +30,44 @@
 
 箭头是静态高清场景资源：在 `nihln.json`、`nihle.json`、`nihls.json`、`nihlw.json` 四种地图布局中分别放置对应方向的粒子实体，游戏加载本局布局时自然加载对应箭头。这个实现说明不等于对战网使用或账号处罚作出保证，本项目仅用于离线角色。
 
-资源参考自 [lukezord/d2r-advanced](https://github.com/lukezord/d2r-advanced)，固定提交与文件哈希记录在 `navigation-assets.json`。`build-navigation.py` 可从工程内 `.reference-d2r-advanced` 重建资源。参考场景不是从当前客户端重新提取的原文件，客户端更新后应提取新版四种场景并只迁移 `FarmHubNihlathakArrow*` 实体及其依赖。
+旧版光柱、箭头粒子和贴图参考 [lukezord/d2r-advanced](https://github.com/lukezord/d2r-advanced)。固定提交与哈希见 `navigation-assets.json`。默认执行 `python build-navigation.py` 即可从本地 `.original-build-95039/` 重建四种瓦特之厅布局。只有重新导入旧光柱、贴图和粒子时才需要指定提交的 `.reference-d2r-advanced` 并传入 `--refresh-reference`。
+
+v1.6.0 按实体 ID 对比旧版，东、北、南、西分别减少 99、124、102、94 个非箭头实体。每种布局只在原始文件内追加一条粒子依赖和 11 个箭头实体，其余字节保持不变。箭头位置、朝向、编号和粒子沿用旧版。用 `python build-navigation.py --check` 验证重建结果。
+
+### 按区域显示刷宝方向
+
+经维护者确认，此功能以 [D2RNav Head 2.1.0](https://github.com/gjy991229/D2RNav/tree/a74017b32635ef35f0658907f8d2f4ac38c7d26b) 的 95039 包为额外输入。保留 FarmHub 的 `modinfo.json`和 `DataVersionBuild.txt`。运行时只加载 FarmHub，无需单独安装 D2RNav。
+
+1. 上游计算着色器根据渲染时的灯光信号推算地图种子、幕和区域。见 [world.hlsli](https://github.com/gjy991229/D2RNav/blob/a74017b32635ef35f0658907f8d2f4ac38c7d26b/scripts/wayfinder/core/map/world.hlsli#L621-L624)。区域 74 的随机序列跳过 62 次后选取四条分支之一。召唤者平台相对坐标依次为 `(431,861)`、`(11,446)`、`(431,11)`、`(866,431)`，单位为子格。
+2. `build-routes.py` 根据[上游目标表](https://github.com/gjy991229/D2RNav/blob/a74017b32635ef35f0658907f8d2f4ac38c7d26b/config/targets.json) 为每个目标查找唯一槽位，编译时生成 `route_table.hlsli`。[routes.hlsl](../shaders/routes.hlsl) 同时检查区域、槽位是否有效可见、精确标志和目标编号。定位失败或目标已在 6 个子格内时隐藏。只在视口高度 34.7% 的位置绘制一支箭头。黑色荒地沿用上游的高清塔门偏移。真墓使用上游 `tombDoor(boss)` 选出的入口，瓦特之厅继续使用场景箭头。
+3. 只替换 `ps_transparent_resolve.bin` 的像素着色器。其余 126 个文件沿用上游，包括 2 个计算着色器、3 个地砖文件、22 个场景、87 个定位资源和 12 个传送点定义。跨幕定位需要这些信号，即使其他区域没有新增提示也会加载相关资源。不得单独替换一份着色器或覆盖小站定位组件。
+
+| 所在区域 | 目标编号 | 对应槽位 |
+| --- | --- | --- |
+| 黑色荒地 6、遗忘之塔 20 | 20、21 | 0 |
+| 高塔地牢 21–24 | 依次为 22、23、24、25 | 1 |
+| 高塔地牢第五层 25 | 女伯爵 142 | 1 |
+| 术士峡谷 46 | 真墓 162 | 0 |
+| 神秘避难所 74 | 召唤者 154 | 0 |
+| 憎恨囚牢第二层 101 | 第三层 102 | 0 |
+| 痛苦之厅 123 | 瓦特之厅 124 | 1 |
+
+**重建与检查**
+
+已有成品文件可直接运行 `verify.ps1`。需要重编译时，使用 Python 3.11、Git 和 Windows SDK 10.0.26100.0 x64 的 FXC。在仓库根目录执行以下命令，已存在参考目录时跳过克隆步骤。
+
+```powershell
+git clone https://github.com/gjy991229/D2RNav.git .reference-D2RNav
+git -C .reference-D2RNav checkout a74017b32635ef35f0658907f8d2f4ac38c7d26b
+$fxc = "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe"
+python -B build-routes.py --fxc $fxc
+python -B build-routes.py --fxc $fxc --check
+powershell -ExecutionPolicy Bypass -File .\verify.ps1
+```
+
+构建器核对固定提交、来源 ZIP、区域槽位及客户端版本，通过上游 `tools/display/exporter.py` 检查输入输出签名、资源绑定和 SHAD 封装。加 `--check` 只比较重建结果，不写入模组。`routes-assets.json` 记录来源、替换前的着色器、HLSL、编译结果和 127 个输出的 SHA-256。旧版迁移清单 `client-update-assets.json` 仍单独审计原有 61 个文件。
+
+更新客户端时必须重新确认着色器和定位资源兼容性。普通和噩梦难度未经适配。回退时关闭游戏，移出整份 FarmHub，再恢复不含此功能的完整备份。仅复制旧版文件会残留着色器。
 
 ### 大号符文音效
 
@@ -122,14 +159,14 @@ powershell -ExecutionPolicy Bypass -File .\verify.ps1
 - `item-names.json`：仅 7 个 Horazon 系列名称的 `esES` 去掉语法前缀。以新版原文重建 506 个中文底材后缀，其余语言、Key 和 ID 与新版客户端逐项一致。
 - `councilmember1.json`：纹理依赖列表更新。当前 MOD 不覆盖这个文件，无需迁移；保留客户端新版加载。不要因历史基线存在该文件而将其复制进 MOD。
 - `actinfo`、`misc`、`sounds`、`states`、`overlay`、`armor`、`weapons`、`skills`、`monstats`、菜单/仓库界面、火蛇/飞弹、战吼 overlay、崔凡克和四种尼拉塞克场景、七种楼梯资源等均已确认新旧原始文件相同，原有覆盖的其他 59 个文件逐字节保留。
-- 当前功能构建脚本和校验改用 95039 基线。`python build-client-update.py` 校验新版基线、重建中文标注并写入原始版本文件；同时断言其他覆盖仍与适配前提交 `5812f78` 相同。
+- 当前功能构建脚本和校验改用 95039 基线。`python build-client-update.py` 校验新版基线、重建中文标注并写入原始版本文件；单独复核四个新版瓦特之厅场景和 127 个导航文件，其他无关覆盖仍与适配前提交 `5812f78` 相同。
 - `verify.ps1` 校验 37 个新版原文件、61 个输出文件、其他语言文本及全部既有功能。当前只完成静态校验；需游戏内确认版本提示消失、人物开局、传送、材料页/合成、BUFF 获得与消失、火蛇及入口显示正常。
 
 ## 游戏更新后的必要维护
 
 暴雪更新 D2R 后，本模组也需要同步检查。不要仅仅点击版本警告中的“继续”，因为客户端数据表结构或内容可能已经改变。
 
-1. 启动一次未加载模组的游戏，确认客户端已完成更新。
+1. 查看[国服版本清单](https://cn.version.battlenet.com.cn/v2/products/osic/versions)的 `cn` 行并启动一次未加载模组的游戏，确认客户端已完成更新。国际服 `osi` 与国服 `osic` 的构建号可能不同。
 2. 记录客户端显示的新数据版本号。
 3. 从当前客户端重新提取最新版 `data\global\DataVersionBuild.txt`、`data\global\excel\` 下的 `actinfo.txt`、`misc.txt`、`sounds.txt`、`states.txt`，界面文件 `mainmenupanelhd.json`、`pauselayouthd.json`、`pauselayoutgardenhd.json`、`panelborderspanelhd.json`、`bankexpansionlayouthd.json`，名称文件 `data\local\lng\strings\item-names.json`，高清 `data\hd\missiles\missiles.json` 与 `data\hd\character\enemy\hydra1`–`hydra3.json`，以及崔凡克 `travn.json` 和四种 `nihl*.json`；同时确认新版 `states.txt` 中 `battleorders`、`battlecommand` 的 `overlay1` 和 `overlay.txt` 中的 `Character` 未变。
 4. 以新版数据表为基础，重新应用传送点映射、符文音效和尸体状态改动；不要用旧表覆盖新版表。
@@ -197,9 +234,9 @@ powershell -ExecutionPolicy Bypass -File .\verify.ps1
    powershell -ExecutionPolicy Bypass -File .\install.ps1 -D2RPath "E:\Diablo II Resurrected"
    ```
 
-5. 安装脚本只覆盖文件，并清理脚本、`stash-merge-assets.json` 和 `buff-labels-assets.json` 中明确列出的退役资源。若本次删除或改名了其他文件，要把它们加入退役列表，不能删除存档。
+5. 安装脚本先读取本地 `.build.info` 并运行校验。若识别出唯一活动版本且与 3.4.95039 不符，会在复制前停止。未识别版本时提示手动确认。之后复制模组，并清理脚本、`stash-merge-assets.json` 和 `buff-labels-assets.json` 中明确列出的退役资源。若本次删除或改名了其他文件，要把它们加入退役列表，不能删除存档。
 6. 对本次修改的文件比较工程与安装目录的 SHA-256，确认资源确实同步。
-7. 完全重启游戏，完成下方回归测试，再发布包含 `mods`、`docs`、`README.md`、`install.ps1`、`verify.ps1`、全部 `*-assets.json` 和 `build-*.py` 的新版本压缩包。
+7. 运行 `python build-release.py`。脚本核对国服在线清单中的版本号、BuildId 和 BuildConfig，并检查 188 个文件的 SHA-256，按固定顺序生成 `FarmHub-v1.6.0.zip` 和同名 `.sha256` 校验文件。包内 `release-info.json` 记录国服构建及 BuildConfig，成品校验不依赖客户端原件；源码校验另检查 37 个原件及本地化内容。压缩包不带原始客户端、参考仓库、编译器或存档。未完成下方游戏内回归时标为预发行版。
 8. 更新 README 的变更记录和 `docs/DOWNLOADS.md`。历史 ZIP 内的 README 保持当时版本。
 
 ## 游戏内回归清单
@@ -207,6 +244,8 @@ powershell -ExecutionPolicy Bypass -File .\verify.ps1
 - 启动无版本不匹配警告，离线角色、原键位与快速施法设置正常。
 - 地狱已解锁角色点击模型可开局且无文字提示；普通/噩梦仍可由原按钮手动选择。
 - 第四幕九个传送槽位正确，新增目的地遵守当前难度解锁状态，其他四幕可返回群魔堡垒。
+- 地狱难度高清画面下，分别从第四幕传送菜单、第二幕传送点和皇宫监牢进入神秘避难所。核对四种平台方向、沿途转向、接近目标后消失、离开后重显。跨幕、回城和重新开局后不应保留旧目标。在未配置区域和经典画面下检查没有新增箭头、文字或渲染异常。留意不同分辨率下的显示与帧率。
+- 黑色荒地到遗忘之塔、高塔地牢第一至第五层和女伯爵位置逐层确认，不能指回上一层。术士峡谷应只指向真墓。憎恨囚牢第二层的箭头应和第三层入口光柱一致。痛苦之厅进入瓦特之厅后，头顶箭头消失，场景箭头仍在。核对四种布局的地面、门、柱子和箭头位置。
 - 崔凡克高清议会区域视野改善，怪物和原路线正常；看不到火蛇本体，火蛇的火弹显示为青色冰弹，法师火弹、骷髅法师等其他火弹正常显示。
 - 地上的武器和护甲底材名后显示 [普]/[扩]/[精]，未鉴定和各品质物品都显示。
 - 暂停菜单外点击保存退出；菜单内设置和返回按钮正常，日常点击不会触发退出。
@@ -216,6 +255,10 @@ powershell -ExecutionPolicy Bypass -File .\verify.ps1
 - “材料”页显示既有的符文、宝石和材料数量；放入、取出、自动入库、方块合成、合成后保存重开都正常；个人和共享页可正常存取；勾选自动重塑后约每 0.5 秒重塑一次，取消勾选、关闭仓库或切换标签页后不再继续；过往赛季勾选框不与其他控件重叠。
 
 ## 验证记录
+
+- 2026-12-16，v1.6.0 预发行。国服 `osic` 的 `cn` 行为 `3.4.95039`，BuildConfig 为 `21b8dcd36b569e3751cb06ecad808de4`。完成 11 个目标槽位、4 份场景和 188 个模组文件的静态检查。真实游戏内兼容性待确认。
+
+- 2026-12-16：召唤者着色器经 FXC 编译、接口检查和逐字节重建。离线模拟编译指令，检查四条分支、四种分辨率、距离阈值与无效信号。尚未在游戏内验证真实信号、地图定位和显卡兼容性。
 
 - 2026-11-10：适配 CN 95039，新旧 37 个原文件审计、构建及完整静态校验通过；更新后的游戏内回归待确认。
 

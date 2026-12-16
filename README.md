@@ -4,8 +4,24 @@ FarmHub 是《暗黑破坏神 II：狱火重生》（D2R）的离线数据模组
 
 - **适配版本：** 国服客户端 build `95039`
 - **使用范围：** 仅限离线角色，不要带着数据模组进入战网
-- **实现方式：** 只替换游戏数据和界面资源，没有内存读取、DLL 注入或外部运行程序
-- **下载：** [最新版本](https://github.com/letianFang/d2_mod/releases/latest)｜[按功能选择历史版本](docs/DOWNLOADS.md)
+- **实现方式：** 替换游戏数据、界面和高清渲染资源。无需读取游戏进程内存、注入 DLL 或额外启动程序
+- **国服下载** [FarmHub v1.6.0 完整测试包](https://github.com/letianFang/d2_mod/releases/download/v1.6.0/FarmHub-v1.6.0.zip) · [SHA-256](https://github.com/letianFang/d2_mod/releases/download/v1.6.0/FarmHub-v1.6.0.zip.sha256) · [历史版本](docs/DOWNLOADS.md)
+
+## v1.6.0 刷宝导航（预发行）
+
+在**地狱难度、高清画面**下，角色上方默认显示一枚金色箭头。箭头指向当前区域的下一个目标，需要自行绕墙和选择传送门。接近目标（不超过 6 个子格）或定位尚未确认时隐藏。首领提示指向预设位置，不追踪移动或生死。
+
+| 路线 | 方向提示 |
+| --- | --- |
+| 女伯爵 | 黑色荒地 → 遗忘之塔 → 高塔地牢第一至第五层 → 女伯爵房间 |
+| 召唤者 | 神秘避难所 → 本局召唤者平台 |
+| 塔拉夏古墓 | 术士峡谷（法师峡谷）→ 七座古墓中的真墓入口 |
+| 墨菲斯托 | 憎恨囚牢第二层 → 第三层入口，保留原有楼梯光柱 |
+| 尼拉塞克 | 痛苦之厅 → 瓦特之厅入口，进门后沿用场景内的尼拉塞克箭头 |
+
+瓦特之厅的四种布局已用国服 95039 原场景重建，每种只追加 11 个箭头和对应粒子依赖。其他区域不新增头顶导航。沿用 FarmHub 启动参数，无需安装 D2RNav。
+
+2026-12-16 核对[战网国服版本清单](https://cn.version.battlenet.com.cn/v2/products/osic/versions)，当前国服为 **3.4.95039**。不要混用国际服或旧版 93854 安装包。仅限离线角色。普通和噩梦难度不在导航支持范围内。游戏内实际方向、跨幕定位、性能和显卡兼容性待验证。
 
 ## 2026-11-10 客户端适配
 
@@ -73,6 +89,7 @@ FarmHub 是《暗黑破坏神 II：狱火重生》（D2R）的离线数据模组
 | 快速退出 | 按 `Esc` 后点击菜单按钮以外的空白区域，立即保存并退出当前游戏 |
 | 崔凡克通透视野 | 减少议会建筑的柱子和屋顶遮挡，方便确认剩余怪物 |
 | 入口导航 | 关键下层入口持续显示光柱和光圈，瓦特之厅显示通往尼拉塞克的方向箭头 |
+| 头顶导航（测试中） | 女伯爵、召唤者、真墓、憎恨囚牢和痛苦之厅共 11 个区域，每个区域只提示一个目标 |
 | 大符文音效 | 26 号 Vex 至 33 号 Zod 掉落时播放专用提示音 |
 | 尸体与面板 | 恢复尸体显示、隐藏已使用的尸体、去除面板外侧边框 |
 | 合并材料页 | 符文、宝石、材料和方块同屏，支持自动重塑 |
@@ -82,12 +99,11 @@ FarmHub 是《暗黑破坏神 II：狱火重生》（D2R）的离线数据模组
 
 ## 安装
 
-1. 从 [Releases](https://github.com/letianFang/d2_mod/releases/latest) 下载 `FarmHub-v1.5.0.zip` 并解压。不要下载 GitHub 自动生成的 `Source code`。
+1. 从 [v1.6.0 发布页](https://github.com/letianFang/d2_mod/releases/tag/v1.6.0) 下载 `FarmHub-v1.6.0.zip` 并解压。请使用完整安装包，避免误选 GitHub 自动生成的源码压缩包。
 2. 完全关闭游戏，备份角色存档、共享仓库文件和已有的 `mods\FarmHub`。
-3. 在解压目录打开 PowerShell，运行校验和安装：
+3. 移走旧版模组，在解压目录打开 PowerShell。安装脚本会自动校验文件，并核对游戏目录中 `.build.info` 的活动版本。版本明确不匹配时停止复制，无法识别版本时会提示手动确认。手动复制不会执行版本检查。
 
    ```powershell
-   powershell -ExecutionPolicy Bypass -File .\verify.ps1
    powershell -ExecutionPolicy Bypass -File .\install.ps1 -D2RPath "E:\Diablo II Resurrected"
    ```
 
@@ -154,6 +170,7 @@ E:\Diablo II Resurrected\mods\FarmHub\FarmHub.mpq\modinfo.json
 - `modinfo.json` 使用 `savepath: "../"`，直接沿用原版角色、`Settings.json` 和 `Custom.key`，键位和快速施法设置不会另起一套。
 - 模组完整覆盖 `actinfo.txt`、`misc.txt`、`sounds.txt`、`states.txt`、`item-names.json`、高清 `missiles.json` 以及人物选择、暂停菜单、仓库等界面文件。和修改相同文件的其他模组一起使用时，需要手工合并。
 - 高清场景类功能（崔凡克视野、入口光柱、方向箭头）只作用于高清画面。
+- 头顶导航使用 D2RNav 的城镇、传送点和着色器资源。不要叠装 D2RNav 或其他覆盖相同着色器的模组。若出现画面异常，请完全退出游戏，移走当前 `mods\FarmHub` 后恢复备份。
 
 ## 游戏更新后
 
@@ -163,7 +180,7 @@ E:\Diablo II Resurrected\mods\FarmHub\FarmHub.mpq\modinfo.json
 
 | 版本 | 主要变更 |
 | --- | --- |
-| 未发布 | 战斗指挥、战斗体能状态以 SKILL / LIFE 文字显示在腰部右侧；自动重塑间隔改为约 0.5 秒；高清隐藏火蛇本体、火弹改为青色冰弹外观；底材名显示 [普]/[扩]/[精]（均待游戏内测试）。 |
+| `v1.6.0` 预发行 | 国服 95039 适配，增加五条路线的头顶箭头并精简瓦特之厅场景。加入红色 Skill ↑ / HP ↑ 战吼提示、约 0.5 秒自动重塑、高清火蛇显示调整及简中底材等级标记。 |
 | `v1.5.0` | 合并符文、宝石、材料堆叠页并保持原版面板大小；增加自动重塑勾选框；隐藏“材料”页的提取按钮；恢复国服尸体显示；隐藏已使用的尸体；去除面板外侧边框。 |
 | `v1.4.0` | 增加 26–33 号符文专用掉落音效。 |
 | `v1.3.1` | 取消崔凡克到憎恨囚牢的入口高亮，避免干扰刷议会。 |
@@ -178,6 +195,7 @@ E:\Diablo II Resurrected\mods\FarmHub\FarmHub.mpq\modinfo.json
 
 ## 致谢
 
+- **[gjy991229/D2RNav 2.1.0](https://github.com/gjy991229/D2RNav/tree/a74017b32635ef35f0658907f8d2f4ac38c7d26b)：** 导航定位、渲染接口和资源。原作者代码遵循 [MIT 许可证](docs/D2RNav-LICENSE.md)，游戏和其他第三方资源权利归各自权利人。
 - **MDM（作者：暗黑2阿檬）：** 合并页的布局方法、背景贴图和自动重塑的定时面板做法，以及 26–33 号符文音效。MDM 未附带许可证，相关资源的权利归原作者所有。
 - **[lukezord/d2r-advanced](https://github.com/lukezord/d2r-advanced)：** 入口提示和方向箭头资源。
 - **[blizzhackers/d2data](https://github.com/blizzhackers/d2data)：** 用来核对原版 `overlay.txt` 中 buff 光圈对应的高清资源目录。

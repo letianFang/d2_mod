@@ -1,4 +1,14 @@
 $ErrorActionPreference = 'Stop'
+# Release ZIPs contain the finished resources and a client record, without raw CASC originals.
+$releaseFile = Join-Path $PSScriptRoot 'release-info.json'
+$sourceBuild = -not (Test-Path -LiteralPath $releaseFile -PathType Leaf)
+if (-not $sourceBuild) {
+    $release = Get-Content -LiteralPath $releaseFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($release.product -ne 'osic' -or $release.client -ne '3.4.95039' -or $release.files -ne 188 -or
+        $release.buildConfig -ne '21b8dcd36b569e3751cb06ecad808de4') {
+        throw 'Unexpected FarmHub release metadata.'
+    }
+}
 
 $tablePath = Join-Path $PSScriptRoot 'mods\FarmHub\FarmHub.mpq\data\global\excel\actinfo.txt'
 $manifestPath = Join-Path $PSScriptRoot 'mods\FarmHub\FarmHub.mpq\modinfo.json'
@@ -122,11 +132,16 @@ foreach ($tile in $navigation.entranceTiles) {
         throw "Entrance beacon missing: $tile"
     }
 }
+$sceneCounts = @{ n = 998; e = 1042; s = 1026; w = 1049 }
+if ($navigation.build -ne '95039' -or @($navigation.directionAngles.PSObject.Properties).Count -ne 4) {
+    throw 'Missing CN 95039 Wild Temple layouts.'
+}
 foreach ($direction in $navigation.directionAngles.PSObject.Properties) {
     $scene = Get-Content -LiteralPath (Join-Path $modRoot "data/hd/env/preset/expansion/wildtemple/nihl$($direction.Name).json") -Raw | ConvertFrom-Json
     $arrows = @($scene.entities | Where-Object name -like 'FarmHubNihlathakArrow*')
     $particle = "data/hd/directionarrows/particles/directionarrows_$($direction.Value).particles"
-    if ($arrows.Count -ne 11 -or @($arrows.id | Select-Object -Unique).Count -ne 11) {
+    if ($scene.entities.Count -ne ($sceneCounts[$direction.Name] + 11) -or
+        $arrows.Count -ne 11 -or @($scene.entities.id | Sort-Object -Unique).Count -ne $scene.entities.Count) {
         throw "Nihlathak arrows are missing or have duplicate IDs: $($direction.Name)"
     }
     foreach ($arrow in $arrows) {
@@ -230,9 +245,11 @@ if ($autoStart.name -ne 'CALL/mymodConvertAutoStart' -or $autoStep.name -ne 'CAL
     throw 'The auto-transmute timer panels are incorrect.'
 }
 $buffLabels = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'buff-labels-assets.json') -Raw | ConvertFrom-Json
-foreach ($file in $buffLabels.originalSha256.PSObject.Properties) {
-    if ((Get-FileHash -LiteralPath (Join-Path $PSScriptRoot ".original-build-95039/$($file.Name)")).Hash -ne $file.Value) {
-        throw "Buff overlay baseline mismatch: $($file.Name)"
+if ($sourceBuild) {
+    foreach ($file in $buffLabels.originalSha256.PSObject.Properties) {
+        if ((Get-FileHash -LiteralPath (Join-Path $PSScriptRoot ".original-build-95039/$($file.Name)")).Hash -ne $file.Value) {
+            throw "Buff overlay baseline mismatch: $($file.Name)"
+        }
     }
 }
 foreach ($removedFile in $buffLabels.removedFiles) {
@@ -306,9 +323,11 @@ if ($clientUpdate.build -ne '95039' -or @($clientUpdate.originalSha256.PSObject.
     @($clientUpdate.files.PSObject.Properties).Count -ne 61) {
     throw 'Client update audit is incomplete or has the wrong build.'
 }
-foreach ($file in $clientUpdate.originalSha256.PSObject.Properties) {
-    if ((Get-FileHash -LiteralPath (Join-Path $PSScriptRoot "$($clientUpdate.baseline)/$($file.Name)")).Hash -ne $file.Value) {
-        throw "Current client baseline hash mismatch: $($file.Name)"
+if ($sourceBuild) {
+    foreach ($file in $clientUpdate.originalSha256.PSObject.Properties) {
+        if ((Get-FileHash -LiteralPath (Join-Path $PSScriptRoot "$($clientUpdate.baseline)/$($file.Name)")).Hash -ne $file.Value) {
+            throw "Current client baseline hash mismatch: $($file.Name)"
+        }
     }
 }
 foreach ($file in $clientUpdate.files.PSObject.Properties) {
@@ -316,17 +335,61 @@ foreach ($file in $clientUpdate.files.PSObject.Properties) {
         throw "Current client output hash mismatch: $($file.Name)"
     }
 }
+# The 61 original CN migration outputs and the later D2RNav overlay must be disjoint.
+$routes = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'routes-assets.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$resolve = 'data/hd/shaders/ps_transparent_resolve.bin'
+$expectedRoutes = '6/20/0,20/21/0,21/22/1,22/23/1,23/24/1,24/25/1,25/142/1,46/162/0,74/154/0,101/102/0,123/124/1'
+$actualRoutes = ($routes.routes | ForEach-Object { "$($_.area)/$($_.target)/$($_.slot)" }) -join ','
+if ($routes.build -ne '95039' -or $actualRoutes -ne $expectedRoutes -or
+    $routes.packageSha256 -ne '15fb2d52b47487c18b4f9e6616858852acb53f63769b9458d1861a20e57e390f' -or
+    @($routes.files.PSObject.Properties).Count -ne 127 -or
+    $routes.files.'data/hd/shaders/cs_light_bin_c.bin' -ne 'a47e6940525fd8516eb8211b8623e349627aaad1dbadcd425134d55821fdeaeb' -or
+    $routes.files.'data/hd/shaders/cs_light_grid_c.bin' -ne 'df870fd7d3f73b6b188edd4d2a9d744d8ec7409785066d17feca10aa7b35f964' -or
+    -not $routes.files.$resolve -or $routes.files.$resolve -eq $routes.originalSha256.$resolve) {
+    throw 'Expected the FarmHub route arrows with the pinned D2RNav Head 2.1.0 compute shaders.'
+}
+if ((Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'shaders/routes.hlsl')).Hash -ne $routes.shaderSourceSha256) {
+    throw 'Route shader source changed. Rebuild with build-routes.py.'
+}
+foreach ($file in $routes.files.PSObject.Properties) {
+    if ($clientUpdate.files.PSObject.Properties.Name -contains $file.Name -or
+        $file.Name -notmatch '^data/(hd/|global/tiles/)' -or
+        (Get-FileHash -LiteralPath (Join-Path $modRoot $file.Name)).Hash -ne $file.Value) {
+        throw "Unexpected or modified Route navigation resource: $($file.Name)"
+    }
+}
+# Head 2.1.0 has one Resolve permutation. Check its declared length and DXBC payload.
+$resolveBytes = [IO.File]::ReadAllBytes((Join-Path $modRoot $resolve))
+$codeOffset = 236
+if ([Text.Encoding]::ASCII.GetString($resolveBytes, 0, 8) -ne 'SHADSHAD' -or
+    [BitConverter]::ToUInt32($resolveBytes, 24) -ne $resolveBytes.Length -or
+    [Text.Encoding]::ASCII.GetString($resolveBytes, $codeOffset, 4) -ne 'DXBC' -or
+    [BitConverter]::ToUInt32($resolveBytes, $codeOffset + 24) -ne ($resolveBytes.Length - $codeOffset)) {
+    throw 'Invalid Route Resolve shader package.'
+}
+$hasher = [Security.Cryptography.SHA256]::Create()
+try {
+    $codeHash = $hasher.ComputeHash($resolveBytes, $codeOffset, $resolveBytes.Length - $codeOffset)
+    if ([BitConverter]::ToString($codeHash).Replace('-', '') -ne $routes.shaderBytecodeSha256) {
+        throw 'The embedded Route Resolve shader differs from the FXC output.'
+    }
+} finally {
+    $hasher.Dispose()
+}
 if (Test-Path -LiteralPath (Join-Path $modRoot 'data/hd/character/enemy/councilmember1.json')) {
     throw 'Updated council model must be loaded from the client, without a stale override.'
 }
-$originalNames = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot "$($clientUpdate.baseline)/data/local/lng/strings/item-names.json") -Raw -Encoding UTF8 | ConvertFrom-Json)
-$modNames = @(Get-Content -LiteralPath (Join-Path $modRoot 'data/local/lng/strings/item-names.json') -Raw -Encoding UTF8 | ConvertFrom-Json)
-if ($originalNames.Count -ne $modNames.Count) { throw 'Item name entry count changed.' }
-for ($i = 0; $i -lt $originalNames.Count; $i++) {
-    foreach ($field in $originalNames[$i].PSObject.Properties) {
-        if ($field.Name -ne 'zhCN' -and $modNames[$i].($field.Name) -cne $field.Value) {
-            throw "Client item localization changed outside zhCN: $i / $($field.Name)"
+if ($sourceBuild) {
+    $originalNames = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot "$($clientUpdate.baseline)/data/local/lng/strings/item-names.json") -Raw -Encoding UTF8 | ConvertFrom-Json)
+    $modNames = @(Get-Content -LiteralPath (Join-Path $modRoot 'data/local/lng/strings/item-names.json') -Raw -Encoding UTF8 | ConvertFrom-Json)
+    if ($originalNames.Count -ne $modNames.Count) { throw 'Item name entry count changed.' }
+    for ($i = 0; $i -lt $originalNames.Count; $i++) {
+        foreach ($field in $originalNames[$i].PSObject.Properties) {
+            if ($field.Name -ne 'zhCN' -and $modNames[$i].($field.Name) -cne $field.Value) {
+                throw "Client item localization changed outside zhCN: $i / $($field.Name)"
+            }
         }
     }
 }
-Write-Host 'Verification passed: CN 95039 baseline and outputs, official localization updates, existing FarmHub features, navigation, rune audio, corpse/panel visibility, stash, MDM3C warcries, hydra visuals, and item tiers.'
+if ($sourceBuild) { Write-Host 'Verified 37 CN originals and official localization updates.' }
+Write-Host 'Verification passed: CN 95039, 188 FarmHub files, 11 route targets, four Wild Temple layouts, rune audio, visibility, stash, warcries, hydra and item tiers.'

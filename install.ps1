@@ -12,6 +12,26 @@ if (-not (Test-Path -LiteralPath $gameExe -PathType Leaf)) {
     throw "D2R.exe was not found in the specified directory: $gameRoot"
 }
 
+# Battle.net labels columns with type suffixes. Never alter the client's build record.
+$info = Join-Path $gameRoot '.build.info'
+$versions = @()
+if (Test-Path -LiteralPath $info -PathType Leaf) {
+    $lines = @(Get-Content -LiteralPath $info -Encoding UTF8)
+    if ($lines.Count -ge 2) {
+        $columns = @($lines[0].Split('|') | ForEach-Object { ($_ -split '!')[0] })
+        $versions = @($lines | Select-Object -Skip 1 | ConvertFrom-Csv -Delimiter '|' -Header $columns |
+            Where-Object { $_.Active -eq '1' -and $_.Version -match '\.\d{5,}$' } |
+            ForEach-Object { $_.Version } | Sort-Object -Unique)
+    }
+}
+if ($versions.Count -eq 1 -and $versions[0] -ne '3.4.95039') {
+    throw "FarmHub requires CN 3.4.95039. Installed client is $($versions[0]). No files copied."
+}
+if ($versions.Count -ne 1) {
+    Write-Warning 'Could not determine a single active client build. Confirm CN 3.4.95039 before launching.'
+}
+& (Join-Path $PSScriptRoot 'verify.ps1')
+
 $source = Join-Path $PSScriptRoot 'mods\FarmHub'
 $modsRoot = Join-Path $gameRoot 'mods'
 $destination = Join-Path $modsRoot 'FarmHub'
